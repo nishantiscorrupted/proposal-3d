@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Will You Be My Girlfriend? — 3D Park Walk & Proposal</title>
+
+  <!-- Reliable Three.js r128 + OrbitControls via unpkg CDN -->
+  <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f6c4a8;
+      font-family: Georgia, 'Times New Roman', serif;
+      user-select: none;
+    }
+
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Simple Top-Left Watermark */
+    #watermark {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      z-index: 40;
+      pointer-events: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      line-height: 1.3;
+      letter-spacing: 0.08em;
+      color: rgba(255, 248, 238, 0.85);
+      text-shadow: 0 1px 8px rgba(72, 26, 36, 0.45);
+    }
+
+    #watermark span {
+      display: block;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+    }
+
+    /* 2D Celebration Burst Overlay */
+    #confetti-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 25;
+    }
+
+    .floating-emoji {
+      position: absolute;
+      font-size: 22px;
+      will-change: transform, opacity;
+      animation: floatUp linear forwards;
+    }
+
+    @keyframes floatUp {
+      0% {
+        transform: translateY(0) scale(0.6) rotate(0deg);
+        opacity: 0;
+      }
+      15% {
+        opacity: 1;
+      }
+      85% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-105vh) scale(1.25) rotate(240deg);
+        opacity: 0;
+      }
+    }
+
+    /* Sky-Area Floating Proposal Card */
+    #proposal-overlay {
+      position: fixed;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px) scale(0.92);
+      z-index: 30;
+      width: calc(100% - 28px);
+      max-width: 430px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #proposal-overlay.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    #proposal-card {
+      position: relative;
+      pointer-events: auto;
+      background: rgba(252, 246, 234, 0.93);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      border-radius: 26px;
+      box-shadow:
+        0 18px 42px rgba(72, 26, 36, 0.22),
+        0 0 32px rgba(255, 224, 186, 0.55);
+      padding: 40px 22px 24px;
+      text-align: center;
+      color: #2f1f1d;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #proposal-overlay:not(.visible) #proposal-card {
+      pointer-events: none;
+    }
+
+    /* Cute SVG Cat Perched on Top of the Card */
+    #cat-perch {
+      position: absolute;
+      top: -42px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 82px;
+      height: 76px;
+      filter: drop-shadow(0 6px 10px rgba(60, 28, 30, 0.16));
+      animation: catBob 2.8s ease-in-out infinite;
+    }
+
+    @keyframes catBob {
+      0%, 100% { transform: translateX(-50%) translateY(0px); }
+      50% { transform: translateX(-50%) translateY(-4px); }
+    }
+
+    #proposal-title {
+      margin: 0;
+      font-size: clamp(21px, 5.2vw, 26px);
+      font-weight: 700;
+      line-height: 1.25;
+      color: #2f1e1c;
+      letter-spacing: -0.01em;
+    }
+
+    #proposal-subtitle {
+      margin: 6px 0 0;
+      font-size: clamp(16px, 4vw, 19px);
+      font-style: italic;
+      color: #5b3a3a;
+      min-height: 0;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: all 0.32s ease;
+    }
+
+    #proposal-subtitle.visible {
+      min-height: 26px;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Button Row with Exact 4-Stage Progression */
+    #proposal-buttons {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .btn-yes {
+      background: linear-gradient(180deg, #d75276 0%, #bd3c60 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 9999px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 12px 34px;
+      flex: 0 0 auto;
+      min-width: 112px;
+      box-shadow:
+        0 5px 0 #8a2642,
+        0 10px 22px rgba(189, 60, 96, 0.34);
+      cursor: pointer;
+      transition: all 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+
+    .btn-yes:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-yes:active {
+      transform: translateY(3px);
+      box-shadow:
+        0 2px 0 #8a2642,
+        0 4px 10px rgba(189, 60, 96, 0.28);
+    }
+
+    .btn-no {
+      background: linear-gradient(180deg, #faf7f2 0%, #eae4da 100%);
+      color: #3a2b29;
+      border: 1px solid rgba(58, 43, 41, 0.16);
+      border-radius: 9999px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 12px 26px;
+      flex: 0 0 auto;
+      box-shadow:
+        0 4px 0 rgba(58, 43, 41, 0.16),
+        0 8px 16px rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      transition: all 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+
+    .btn-no:hover {
+      background: #ffffff;
+    }
+
+    .btn-no:active {
+      transform: translateY(2px);
+    }
+
+    /* Stage 1: after 1st "No" click ("i'm on one knee 🥺") */
+    .stage-1 .btn-yes {
+      flex: 1 1 68%;
+      font-size: 20px;
+      padding: 14px 28px;
+    }
+    .stage-1 .btn-no {
+      flex: 0 0 auto;
+      font-size: 14px;
+      padding: 10px 18px;
+      transform: scale(0.9);
+    }
+
+    /* Stage 2: after 2nd "No" click ("you said “properly” 😭") */
+    .stage-2 .btn-yes {
+      flex: 1 1 80%;
+      font-size: 23px;
+      padding: 16px 26px;
+    }
+    .stage-2 .btn-no {
+      flex: 0 0 auto;
+      font-size: 12px;
+      padding: 8px 12px;
+      transform: scale(0.76);
+      opacity: 0.9;
+    }
+
+    /* Stage 3: after 3rd "No" click ("both knees then? 😭") */
+    .stage-3 .btn-yes {
+      flex: 1 1 100%;
+      width: 100%;
+      font-size: 25px;
+      padding: 16px 24px;
+    }
+    .stage-3 .btn-no {
+      display: none;
+    }
+
+    @media (max-width: 480px) {
+      #proposal-overlay {
+        top: 54px;
+      }
+      #proposal-card {
+        padding: 36px 16px 20px;
+        border-radius: 22px;
+      }
+      #cat-perch {
+        width: 72px;
+        height: 68px;
+        top: -36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Subtle Top-Left Watermark -->
+  <div id="watermark">
+    Made by
+    <span>NISHANT POUDEL</span>
+  </div>
+
+  <!-- Full-Viewport 3D Scene -->
+  <div id="scene-container"></div>
+
+  <!-- 2D Floating Heart & Blossom Burst Layer -->
+  <div id="confetti-layer"></div>
+
+  <!-- Sky-Area Proposal Card -->
+  <div id="proposal-overlay">
+    <div id="proposal-card">
+      <!-- Cute Inline SVG White Cat Holding a Red Heart -->
+      <svg id="cat-perch" viewBox="0 0 90 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M62 63C72 61 77 52 73 43C71 39 66 41 67 45C68 50 65 55 60 57" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="45" cy="61" rx="20" ry="15.5" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.8"/>
+        <path d="M25 32L21 10L38 22" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M27 28L25 16L35 23" fill="#F9B4C2"/>
+        <path d="M65 32L69 10L52 22" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M63 28L65 16L55 23" fill="#F9B4C2"/>
+        <ellipse cx="45" cy="36" rx="24.5" ry="19.5" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.8"/>
+        <ellipse cx="29.5" cy="40.5" rx="5.2" ry="3" fill="#F8A1B4" opacity="0.88"/>
+        <ellipse cx="60.5" cy="40.5" rx="5.2" ry="3" fill="#F8A1B4" opacity="0.88"/>
+        <circle cx="35.5" cy="35" r="3" fill="#3B2624"/>
+        <circle cx="36.6" cy="33.8" r="1.1" fill="#FFFFFF"/>
+        <circle cx="54.5" cy="35" r="3" fill="#3B2624"/>
+        <circle cx="55.6" cy="33.8" r="1.1" fill="#FFFFFF"/>
+        <path d="M18 37L24 38M18 42L24 41.5M72 37L66 38M72 42L66 41.5" stroke="#4B3432" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M43 38.6L45 40.4L47 38.6" fill="#F28AA2"/>
+        <path d="M40.5 42.2C42.2 44.1 43.8 43.6 45 42C46.2 43.6 47.8 44.1 49.5 42.2" stroke="#4B3432" stroke-width="2.1" stroke-linecap="round"/>
+        <ellipse cx="36" cy="63" rx="5.5" ry="4.4" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.3"/>
+        <ellipse cx="54" cy="63" rx="5.5" ry="4.4" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.3"/>
+        <path d="M45 72C45 72 34.5 65 34.5 58.2C34.5 54.6 37.3 52 40.6 52C42.6 52 44.2 53.2 45 54.6C45.8 53.2 47.4 52 49.4 52C52.7 52 55.5 54.6 55.5 58.2C55.5 65 45 72 45 72Z" fill="#E63956" stroke="#4B3432" stroke-width="2.2" stroke-linejoin="round"/>
+        <ellipse cx="35" cy="76" rx="6" ry="3.4" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.3"/>
+        <ellipse cx="55" cy="76" rx="6" ry="3.4" fill="#FFFFFF" stroke="#4B3432" stroke-width="2.3"/>
+      </svg>
+
+      <h1 id="proposal-title">Will you be my girlfriend? 🥺❤️</h1>
+      <p id="proposal-subtitle"></p>
+
+      <div id="proposal-buttons">
+        <button id="btn-yes" class="btn-yes" type="button">Yes</button>
+        <button id="btn-no" class="btn-no" type="button">No</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. HELPERS & TIMELINE STATE
+    // =========================================================================
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function lerpAngle(a, b, t) {
+      let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a + diff * t;
+    }
+
+    // Gently rolling grassy park terrain (flat inside the central plaza)
+    function getTerrainHeight(x, z) {
+      const dist = Math.hypot(x, z);
+      const hillFactor = clamp01((dist - 5.2) / 14.0);
+      const smoothHill = hillFactor * hillFactor * (3 - 2 * hillFactor);
+      const waves =
+        Math.sin(x * 0.12) * Math.cos(z * 0.11) * 1.9 +
+        Math.sin(x * 0.06 - z * 0.08) * 1.4 +
+        Math.cos(dist * 0.14) * 0.6;
+      return smoothHill * (waves + 1.25);
+    }
+
+    // Curved cobblestone walkway leading into the center circular plaza
+    const walkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-8.2, 0, 9.2),
+      new THREE.Vector3(-5.2, 0, 6.2),
+      new THREE.Vector3(-2.1, 0, 3.3),
+      new THREE.Vector3(-0.35, 0, 0.9),
+      new THREE.Vector3(0.0, 0, 0.0),
+    ]);
+
+    const WALK_DURATION = 6.2;
+    const TURN_DURATION = 1.4;
+    const KNEEL_DURATION = 1.8;
+    const CARD_REVEAL_TIME = WALK_DURATION + TURN_DURATION + KNEEL_DURATION * 0.68;
+
+    let noClickCount = 0;
+    let targetBothKnees = 0;
+    let bothKneesBlend = 0;
+    let accepted = false;
+    let acceptedBlend = 0;
+    let cardShown = false;
+    let proposalZoom = false;
+    let proposalZoomTriggered = false;
+    let celebrationZoom = false;
+    let userDragging = false;
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, CAMERA, RENDERER & ORBIT CONTROLS
+    // =========================================================================
+    const container = document.getElementById('scene-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xf4b9a6, 0.019);
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      180
+    );
+    camera.position.set(-10.8, 3.4, 14.2);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.appendChild(renderer.domElement);
+
+    // Single OrbitControls declaration
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 16.0;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.minPolarAngle = 0.25;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.55;
+
+    // Cancel auto-zoom immediately if the user drags or touches the screen
+    controls.addEventListener('start', () => {
+      userDragging = true;
+      proposalZoom = false;
+      celebrationZoom = false;
+    });
+
+    controls.addEventListener('end', () => {
+      userDragging = false;
+    });
+
+    // Golden-hour sunset lighting
+    const hemiLight = new THREE.HemisphereLight(0xffe5d4, 0x45633e, 0.85);
+    hemiLight.position.set(0, 22, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffbe7e, 1.8);
+    sunLight.position.set(-10, 9.5, -12);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 48;
+    const shadowBound = 14;
+    sunLight.shadow.camera.left = -shadowBound;
+    sunLight.shadow.camera.right = shadowBound;
+    sunLight.shadow.camera.top = shadowBound;
+    sunLight.shadow.camera.bottom = -shadowBound;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xffe6d8, 0.65);
+    fillLight.position.set(7, 5, 10);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.PointLight(0xffa18d, 0.7, 15);
+    rimLight.position.set(1.5, 3.0, -4.0);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // 3. GOLDEN-HOUR SKY DOME & GLOWING SUN
+    // =========================================================================
+    const skyGeo = new THREE.SphereGeometry(92, 32, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x9486b8) },
+        midColor: { value: new THREE.Color(0xf2a79e) },
+        horizonColor: { value: new THREE.Color(0xffe2b5) },
+        groundColor: { value: new THREE.Color(0x526444) },
+      },
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 horizonColor;
+        uniform vec3 groundColor;
+        varying vec3 vWorldPosition;
+        void main() {
+          float h = normalize(vWorldPosition).y;
+          vec3 col;
+          if (h > 0.0) {
+            float t1 = smoothstep(0.0, 0.26, h);
+            float t2 = smoothstep(0.22, 0.85, h);
+            col = mix(horizonColor, midColor, t1);
+            col = mix(col, topColor, t2);
+          } else {
+            col = mix(horizonColor, groundColor, smoothstep(0.0, -0.22, h));
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    const sunOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(5.2, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d4, fog: false })
+    );
+    sunOrb.position.set(-24, 13, -50);
+    scene.add(sunOrb);
+
+    const sunHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(9.2, 24, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xffc082,
+        transparent: true,
+        opacity: 0.28,
+        fog: false,
+      })
+    );
+    sunHalo.position.copy(sunOrb.position);
+    scene.add(sunHalo);
+
+    // =========================================================================
+    // 4. ROLLING PARK TERRAIN, PATHWAY, PLAZA, PERGOLA & PROPS
+    // =========================================================================
+    const terrainGeo = new THREE.PlaneGeometry(78, 78, 84, 84);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posAttr = terrainGeo.attributes.position;
+    const colors = [];
+    const colorLow = new THREE.Color(0x557d44);
+    const colorMid = new THREE.Color(0x638f4e);
+    const colorHill = new THREE.Color(0x4c733d);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vz = posAttr.getZ(i);
+      const vy = getTerrainHeight(vx, vz);
+      posAttr.setY(i, vy);
+
+      const c = new THREE.Color();
+      if (vy < 0.15) {
+        c.lerpColors(colorLow, colorMid, Math.random() * 0.35);
+      } else {
+        c.lerpColors(colorMid, colorHill, clamp01(vy / 2.6));
+      }
+      colors.push(c.r, c.g, c.b);
+    }
+    terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+
+    const terrainMesh = new THREE.Mesh(
+      terrainGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })
+    );
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.25, 3.45, 0.08, 48),
+      new THREE.MeshStandardMaterial({ color: 0xcab9ab, roughness: 0.9 })
+    );
+    plaza.position.y = 0.04;
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    const plazaRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.92, 3.18, 48),
+      new THREE.MeshStandardMaterial({ color: 0xded0c2, roughness: 0.85, side: THREE.DoubleSide })
+    );
+    plazaRing.rotation.x = -Math.PI / 2;
+    plazaRing.position.y = 0.082;
+    plazaRing.receiveShadow = true;
+    scene.add(plazaRing);
+
+    const stoneMatA = new THREE.MeshStandardMaterial({ color: 0xd8c9bb, roughness: 0.88 });
+    const stoneMatB = new THREE.MeshStandardMaterial({ color: 0xb7a697, roughness: 0.92 });
+
+    const numPathStones = 26;
+    for (let i = 0; i <= numPathStones; i++) {
+      const t = i / numPathStones;
+      const pt = walkCurve.getPoint(t);
+      const tangent = walkCurve.getTangent(t);
+      const angle = Math.atan2(tangent.x, tangent.z);
+      const groundY = getTerrainHeight(pt.x, pt.z);
+
+      const mainStone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.75, 0.06, 9),
+        i % 2 === 0 ? stoneMatA : stoneMatB
+      );
+      mainStone.position.set(pt.x, groundY + 0.03, pt.z);
+      mainStone.rotation.y = angle;
+      mainStone.scale.set(1.38, 1, 0.76);
+      mainStone.receiveShadow = true;
+      scene.add(mainStone);
+    }
+
+    function createGardenArch() {
+      const arch = new THREE.Group();
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4f32, roughness: 0.82 });
+      const vineMat = new THREE.MeshStandardMaterial({ color: 0x3e6b38, roughness: 0.85 });
+      const blossomMatA = new THREE.MeshStandardMaterial({ color: 0xffa8bf, roughness: 0.5 });
+      const blossomMatB = new THREE.MeshStandardMaterial({ color: 0xffdce6, roughness: 0.5 });
+
+      [
+        [-2.25, -1.55],
+        [2.25, -1.55],
+        [-2.6, 0.25],
+        [2.6, 0.25],
+      ].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.2, 10), woodMat);
+        post.position.set(px, 1.6, pz);
+        post.castShadow = true;
+        post.receiveShadow = true;
+        arch.add(post);
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.22, 10), stoneMatB);
+        base.position.set(px, 0.11, pz);
+        arch.add(base);
+      });
+
+      const archTorus = new THREE.Mesh(
+        new THREE.TorusGeometry(2.35, 0.09, 10, 32, Math.PI),
+        woodMat
+      );
+      archTorus.position.set(0, 2.25, -1.55);
+      archTorus.castShadow = true;
+      arch.add(archTorus);
+
+      for (let i = -2; i <= 2; i++) {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.1), woodMat);
+        rafter.position.set(i * 0.95, 3.22, -0.65);
+        rafter.castShadow = true;
+        arch.add(rafter);
+      }
+
+      for (let i = 0; i <= 26; i++) {
+        const a = (i / 26) * Math.PI;
+        const bx = Math.cos(a) * 2.36;
+        const by = 2.25 + Math.sin(a) * 2.36;
+        const vine = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 1), vineMat);
+        vine.position.set(bx, by, -1.55 + (Math.random() - 0.5) * 0.22);
+        arch.add(vine);
+
+        if (i % 2 === 0) {
+          const flower = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12 + Math.random() * 0.06, 8, 8),
+            i % 4 === 0 ? blossomMatA : blossomMatB
+          );
+          flower.position.set(
+            bx + (Math.random() - 0.5) * 0.25,
+            by + (Math.random() - 0.5) * 0.18,
+            -1.42 + (Math.random() - 0.5) * 0.16
+          );
+          arch.add(flower);
+        }
+      }
+
+      scene.add(arch);
+    }
+    createGardenArch();
+
+    function createFountain(x, z) {
+      const fountain = new THREE.Group();
+      const baseY = getTerrainHeight(x, z);
+      const stone = new THREE.MeshStandardMaterial({ color: 0xd6cbc0, roughness: 0.85 });
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x7ec8e3,
+        emissive: 0x1b4d63,
+        emissiveIntensity: 0.25,
+        roughness: 0.15,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.86,
+      });
+
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.92, 0.52, 20), stone);
+      basin.position.y = 0.26;
+      basin.castShadow = true;
+      basin.receiveShadow = true;
+      fountain.add(basin);
+
+      const water = new THREE.Mesh(new THREE.CircleGeometry(1.02, 20), waterMat);
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = 0.49;
+      fountain.add(water);
+
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.78, 12), stone);
+      pedestal.position.y = 0.68;
+      pedestal.castShadow = true;
+      fountain.add(pedestal);
+
+      const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.18, 0.22, 16), stone);
+      topBowl.position.y = 1.05;
+      topBowl.castShadow = true;
+      fountain.add(topBowl);
+
+      fountain.position.set(x, baseY, z);
+      scene.add(fountain);
+    }
+    createFountain(4.2, -1.6);
+
+    function createTree(x, z, scale, foliageColor, isBlossom = false) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.28, 2.3, 10),
+        new THREE.MeshStandardMaterial({ color: 0x624336, roughness: 0.95 })
+      );
+      trunk.position.y = 1.15;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      tree.add(trunk);
+
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: foliageColor,
+        roughness: isBlossom ? 0.72 : 0.85,
+      });
+      [
+        [0, 2.75, 0, 1.2],
+        [-0.72, 2.3, 0.32, 0.8],
+        [0.75, 2.4, -0.22, 0.88],
+        [0.14, 3.35, 0.14, 0.8],
+        [-0.4, 2.95, -0.46, 0.74],
+      ].forEach(([lx, ly, lz, r]) => {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+        puff.position.set(lx, ly, lz);
+        puff.castShadow = true;
+        puff.receiveShadow = true;
+        tree.add(puff);
+      });
+
+      tree.position.set(x, getTerrainHeight(x, z), z);
+      tree.scale.setScalar(scale);
+      scene.add(tree);
+    }
+
+    createTree(-5.2, -2.8, 1.28, 0x4f7d44, false);
+    createTree(6.2, -3.5, 1.22, 0xf7b2c6, true);
+    createTree(-2.4, -6.8, 1.18, 0xf9bfd0, true);
+    createTree(3.2, -7.8, 1.32, 0x5c8549, false);
+    createTree(-8.5, 1.8, 1.15, 0xf6abc0, true);
+    createTree(7.4, 2.2, 1.22, 0x4c7842, false);
+    createTree(-7.6, 7.6, 1.1, 0xf7b2c6, true);
+    createTree(-1.8, 8.2, 1.05, 0x528046, false);
+
+    function createBush(x, z, s = 1, flowerColor = 0xffa8be) {
+      const bush = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0x486f3f, roughness: 0.9 });
+      [
+        [0, 0.28, 0, 0.44],
+        [0.36, 0.22, 0.1, 0.32],
+        [-0.34, 0.22, -0.08, 0.3],
+      ].forEach(([bx, by, bz, r]) => {
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
+        m.position.set(bx, by, bz);
+        m.castShadow = true;
+        bush.add(m);
+      });
+      const flowerMat = new THREE.MeshStandardMaterial({ color: flowerColor, roughness: 0.55 });
+      for (let i = 0; i < 8; i++) {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), flowerMat);
+        const a = (i / 8) * Math.PI * 2;
+        f.position.set(Math.cos(a) * 0.35, 0.42 + (i % 2) * 0.12, Math.sin(a) * 0.29);
+        bush.add(f);
+      }
+      bush.position.set(x, getTerrainHeight(x, z), z);
+      bush.scale.setScalar(s);
+      scene.add(bush);
+    }
+
+    createBush(-3.4, -1.4, 1.08, 0xffa8be);
+    createBush(3.2, -3.2, 1.15, 0xffe066);
+    createBush(-4.4, 2.2, 0.96, 0xffa8be);
+    createBush(3.1, 2.6, 1.0, 0xff8fab);
+    createBush(-1.2, 4.9, 0.92, 0xffe5ec);
+    createBush(-6.2, 4.4, 1.05, 0xffa8be);
+
+    function createBench(x, z, rotY) {
+      const bench = new THREE.Group();
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x855535, roughness: 0.85 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.45, metalness: 0.65 });
+
+      for (let i = 0; i < 3; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.055, 0.14), woodMat);
+        slat.position.set(0, 0.48, -0.16 + i * 0.16);
+        slat.castShadow = true;
+        bench.add(slat);
+      }
+      for (let i = 0; i < 2; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.13, 0.045), woodMat);
+        slat.position.set(0, 0.72 + i * 0.18, -0.27 - i * 0.03);
+        slat.rotation.x = -0.18;
+        slat.castShadow = true;
+        bench.add(slat);
+      }
+      [-0.68, 0.68].forEach((lx) => {
+        const frontLeg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.06), ironMat);
+        frontLeg.position.set(lx, 0.24, 0.15);
+        frontLeg.castShadow = true;
+        bench.add(frontLeg);
+        const backLeg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.06), ironMat);
+        backLeg.position.set(lx, 0.46, -0.22);
+        backLeg.rotation.x = -0.08;
+        backLeg.castShadow = true;
+        bench.add(backLeg);
+      });
+
+      bench.position.set(x, getTerrainHeight(x, z), z);
+      bench.rotation.y = rotY;
+      scene.add(bench);
+    }
+
+    createBench(2.4, -2.5, -0.58);
+    createBench(-5.1, 3.6, 0.85);
+
+    function createLampPost(x, z) {
+      const lamp = new THREE.Group();
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x26242c, roughness: 0.42, metalness: 0.7 });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.35, 12), postMat);
+      base.position.y = 0.175;
+      base.castShadow = true;
+      lamp.add(base);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.072, 2.95, 10), postMat);
+      pole.position.y = 1.65;
+      pole.castShadow = true;
+      lamp.add(pole);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 6), postMat);
+      cap.position.y = 3.42;
+      lamp.add(cap);
+
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffebb5 })
+      );
+      bulb.position.y = 3.2;
+      lamp.add(bulb);
+
+      const glow = new THREE.PointLight(0xffcf7a, 1.15, 8.0);
+      glow.position.y = 3.16;
+      lamp.add(glow);
+
+      lamp.position.set(x, getTerrainHeight(x, z), z);
+      scene.add(lamp);
+    }
+
+    createLampPost(-2.9, -0.95);
+    createLampPost(2.95, 1.35);
+    createLampPost(-3.6, 5.8);
+    createLampPost(-6.8, 6.2);
+
+    // =========================================================================
+    // 5. DETAILED 3D RED ROSE
+    // =========================================================================
+    function createRose() {
+      const rose = new THREE.Group();
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x2f7541, roughness: 0.68 });
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.44, 8), stemMat);
+      stem.position.y = 0.22;
+      stem.castShadow = true;
+      rose.add(stem);
+
+      const leafGeo = new THREE.SphereGeometry(0.06, 8, 8);
+      leafGeo.scale(1.6, 0.22, 0.72);
+      const leaf1 = new THREE.Mesh(leafGeo, stemMat);
+      leaf1.position.set(0.055, 0.22, 0);
+      leaf1.rotation.set(0.2, 0.25, 0.55);
+      rose.add(leaf1);
+
+      const leaf2 = new THREE.Mesh(leafGeo, stemMat);
+      leaf2.position.set(-0.05, 0.15, 0.02);
+      leaf2.rotation.set(-0.1, -0.35, -0.55);
+      rose.add(leaf2);
+
+      const sepal = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.065, 6), stemMat);
+      sepal.position.y = 0.43;
+      sepal.rotation.x = Math.PI;
+      rose.add(sepal);
+
+      const outerMat = new THREE.MeshStandardMaterial({
+        color: 0xcc1a38,
+        emissive: 0x5c0918,
+        emissiveIntensity: 0.35,
+        roughness: 0.42,
+        side: THREE.DoubleSide,
+      });
+      const innerMat = new THREE.MeshStandardMaterial({
+        color: 0xea2b4c,
+        emissive: 0x700c20,
+        emissiveIntensity: 0.42,
+        roughness: 0.38,
+        side: THREE.DoubleSide,
+      });
+
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), innerMat);
+      bud.scale.set(1, 1.25, 1);
+      bud.position.y = 0.48;
+      rose.add(bud);
+
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2;
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), innerMat);
+        p.scale.set(0.85, 1.18, 0.28);
+        p.position.set(Math.cos(angle) * 0.042, 0.48, Math.sin(angle) * 0.042);
+        p.rotation.y = -angle + Math.PI / 2;
+        p.rotation.x = 0.35;
+        rose.add(p);
+      }
+
+      for (let i = 0; i < 7; i++) {
+        const angle = (i / 7) * Math.PI * 2 + 0.3;
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), outerMat);
+        p.scale.set(0.95, 1.08, 0.25);
+        p.position.set(Math.cos(angle) * 0.064, 0.475, Math.sin(angle) * 0.064);
+        p.rotation.y = -angle + Math.PI / 2;
+        p.rotation.x = 0.65;
+        rose.add(p);
+      }
+
+      const roseGlow = new THREE.PointLight(0xff4d6d, 0.55, 2.4);
+      roseGlow.position.set(0, 0.5, 0);
+      rose.add(roseGlow);
+
+      return rose;
+    }
+
+    // =========================================================================
+    // 6. BOY (CREAM JACKET) & GIRL (PINK FLORAL DRESS)
+    // =========================================================================
+    function createBoy() {
+      const root = new THREE.Group();
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4c7a5, roughness: 0.62 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x4f3224, roughness: 0.78 });
+      const jacketMat = new THREE.MeshStandardMaterial({ color: 0xece3d3, roughness: 0.72 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.85 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x6b412a, roughness: 0.62 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e1614, roughness: 0.2 });
+      const blushMat = new THREE.MeshStandardMaterial({ color: 0xf28b8b, transparent: true, opacity: 0.35 });
+
+      const pelvis = new THREE.Group();
+      pelvis.position.y = 0.92;
+      root.add(pelvis);
+
+      const hipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.22), pantsMat);
+      hipMesh.castShadow = true;
+      pelvis.add(hipMesh);
+
+      const torso = new THREE.Group();
+      torso.position.y = 0.08;
+      pelvis.add(torso);
+
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.24), jacketMat);
+      chest.position.y = 0.24;
+      chest.castShadow = true;
+      torso.add(chest);
+
+      const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.25), shirtMat);
+      shirtFront.position.set(0, 0.25, 0.005);
+      torso.add(shirtFront);
+
+      const head = new THREE.Group();
+      head.position.y = 0.56;
+      torso.add(head);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 0.12, 10), skinMat);
+      head.add(neck);
+
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.168, 20, 20), skinMat);
+      face.scale.set(0.96, 1.04, 0.96);
+      face.position.y = 0.16;
+      face.castShadow = true;
+      head.add(face);
+
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.178, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hairCap.position.set(0, 0.185, -0.015);
+      hairCap.castShadow = true;
+      head.add(hairCap);
+
+      const hairFront = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.12), hairMat);
+      hairFront.position.set(0.02, 0.295, 0.105);
+      hairFront.rotation.set(0.3, -0.15, -0.12);
+      head.add(hairFront);
+
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeMat);
+      eyeL.position.set(-0.056, 0.165, 0.148);
+      head.add(eyeL);
+
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeMat);
+      eyeR.position.set(0.056, 0.165, 0.148);
+      head.add(eyeR);
+
+      const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), blushMat);
+      blushL.scale.set(1.2, 0.6, 0.3);
+      blushL.position.set(-0.086, 0.125, 0.134);
+      head.add(blushL);
+
+      const blushR = blushL.clone();
+      blushR.position.x = 0.086;
+      head.add(blushR);
+
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.24, 0.42, 0);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.28, 10), jacketMat);
+        upperArm.position.y = -0.14;
+        upperArm.castShadow = true;
+        shoulder.add(upperArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.28;
+        shoulder.add(elbow);
+
+        const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.26, 10), jacketMat);
+        lowerArm.position.y = -0.13;
+        lowerArm.castShadow = true;
+        elbow.add(lowerArm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), skinMat);
+        hand.position.y = -0.27;
+        elbow.add(hand);
+
+        torso.add(shoulder);
+        return { shoulder, elbow, hand };
+      }
+
+      const armL = makeArm(-1);
+      const armR = makeArm(1);
+
+      const rose = createRose();
+      rose.position.set(0, -0.02, 0.02);
+      rose.rotation.order = 'YXZ';
+      rose.visible = false;
+      armR.hand.add(rose);
+
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.105, -0.04, 0);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.064, 0.44, 12), pantsMat);
+        thigh.position.y = -0.22;
+        thigh.castShadow = true;
+        hip.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.44;
+        hip.add(knee);
+
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.42, 12), pantsMat);
+        shin.position.y = -0.21;
+        shin.castShadow = true;
+        knee.add(shin);
+
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.08, 0.23), shoeMat);
+        shoe.position.set(0, -0.43, 0.05);
+        shoe.castShadow = true;
+        knee.add(shoe);
+
+        pelvis.add(hip);
+        return { hip, knee };
+      }
+
+      const legL = makeLeg(-1);
+      const legR = makeLeg(1);
+
+      return { root, pelvis, torso, head, eyeL, eyeR, armL, armR, legL, legR, rose };
+    }
+
+    function createGirl() {
+      const root = new THREE.Group();
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf8d4ba, roughness: 0.6 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b221a, roughness: 0.72 });
+      const dressMat = new THREE.MeshStandardMaterial({ color: 0xf4a7ba, roughness: 0.65 });
+      const dressTrimMat = new THREE.MeshStandardMaterial({ color: 0xfcd2dd, roughness: 0.6 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xd98fa2, roughness: 0.55 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e1614, roughness: 0.2 });
+      const blushMat = new THREE.MeshStandardMaterial({ color: 0xf5738b, transparent: true, opacity: 0.42 });
+
+      const pelvis = new THREE.Group();
+      pelvis.position.y = 0.86;
+      root.add(pelvis);
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.42, 0.68, 24), dressMat);
+      skirt.position.y = -0.22;
+      skirt.castShadow = true;
+      skirt.receiveShadow = true;
+      pelvis.add(skirt);
+
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.022, 8, 28), dressTrimMat);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = -0.55;
+      pelvis.add(trim);
+
+      const torso = new THREE.Group();
+      torso.position.y = 0.08;
+      pelvis.add(torso);
+
+      const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.4, 16), dressMat);
+      bodice.position.y = 0.2;
+      bodice.castShadow = true;
+      torso.add(bodice);
+
+      const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.148, 0.06, 16), dressTrimMat);
+      sash.position.y = 0.02;
+      torso.add(sash);
+
+      const head = new THREE.Group();
+      head.position.y = 0.48;
+      torso.add(head);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.11, 10), skinMat);
+      head.add(neck);
+
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 20), skinMat);
+      face.scale.set(0.96, 1.02, 0.96);
+      face.position.y = 0.15;
+      face.castShadow = true;
+      head.add(face);
+
+      const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.172, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+      hairTop.position.set(0, 0.17, -0.015);
+      hairTop.castShadow = true;
+      head.add(hairTop);
+
+      const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.21, 0.58, 14), hairMat);
+      hairBack.position.set(0, -0.06, -0.09);
+      hairBack.castShadow = true;
+      head.add(hairBack);
+
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeMat);
+      eyeL.position.set(-0.052, 0.155, 0.142);
+      head.add(eyeL);
+
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeMat);
+      eyeR.position.set(0.052, 0.155, 0.142);
+      head.add(eyeR);
+
+      const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), blushMat);
+      blushL.scale.set(1.2, 0.65, 0.3);
+      blushL.position.set(-0.084, 0.115, 0.13);
+      head.add(blushL);
+
+      const blushR = blushL.clone();
+      blushR.position.x = 0.084;
+      head.add(blushR);
+
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.19, 0.35, 0);
+
+        const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), dressTrimMat);
+        shoulder.add(sleeve);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.25, 10), skinMat);
+        upperArm.position.y = -0.125;
+        upperArm.castShadow = true;
+        shoulder.add(upperArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.25;
+        shoulder.add(elbow);
+
+        const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.24, 10), skinMat);
+        lowerArm.position.y = -0.12;
+        lowerArm.castShadow = true;
+        elbow.add(lowerArm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), skinMat);
+        hand.position.y = -0.24;
+        elbow.add(hand);
+
+        torso.add(shoulder);
+        return { shoulder, elbow, hand };
+      }
+
+      const armL = makeArm(-1);
+      const armR = makeArm(1);
+
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.085, -0.44, 0);
+
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.38, 10), skinMat);
+        leg.position.y = -0.19;
+        hip.add(leg);
+
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.06, 0.18), shoeMat);
+        shoe.position.set(0, -0.39, 0.03);
+        shoe.castShadow = true;
+        hip.add(shoe);
+
+        pelvis.add(hip);
+        return { hip };
+      }
+
+      const legL = makeLeg(-1);
+      const legR = makeLeg(1);
+
+      return { root, pelvis, torso, head, eyeL, eyeR, blushL, blushR, armL, armR, legL, legR };
+    }
+
+    const boy = createBoy();
+    const girl = createGirl();
+    scene.add(boy.root);
+    scene.add(girl.root);
+
+    // =========================================================================
+    // 7. FLOATING PINK CHERRY BLOSSOM PETALS & 3D HEARTS
+    // =========================================================================
+    const petals = [];
+    const petalGeo = new THREE.SphereGeometry(0.055, 6, 4);
+    petalGeo.scale(1.45, 0.18, 0.9);
+    const petalMat = new THREE.MeshStandardMaterial({
+      color: 0xffb3c6,
+      emissive: 0x802a40,
+      emissiveIntensity: 0.25,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    });
+
+    for (let i = 0; i < 65; i++) {
+      const p = new THREE.Mesh(petalGeo, petalMat);
+      p.userData = {
+        baseX: (Math.random() - 0.5) * 14,
+        baseZ: (Math.random() - 0.5) * 14,
+        y: Math.random() * 5.2 + 0.2,
+        speedY: 0.18 + Math.random() * 0.24,
+        drift: Math.random() * Math.PI * 2,
+        rotSpeed: 0.7 + Math.random() * 1.1,
+      };
+      p.position.set(p.userData.baseX, p.userData.y, p.userData.baseZ);
+      scene.add(p);
+      petals.push(p);
+    }
+
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.045);
+    heartShape.bezierCurveTo(0.075, 0.015, 0.08, 0.09, 0.038, 0.09);
+    heartShape.bezierCurveTo(0.015, 0.09, 0, 0.07, 0, 0.052);
+    heartShape.bezierCurveTo(0, 0.07, -0.015, 0.09, -0.038, 0.09);
+    heartShape.bezierCurveTo(-0.08, 0.09, -0.075, 0.015, 0, -0.045);
+    const heartGeo = new THREE.ExtrudeGeometry(heartShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 2,
+    });
+    heartGeo.center();
+
+    const hearts = [];
+    for (let i = 0; i < 24; i++) {
+      const hMat = new THREE.MeshStandardMaterial({
+        color: i % 2 === 0 ? 0xff4d6d : 0xff8fab,
+        emissive: 0xff2a5f,
+        emissiveIntensity: 0.55,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.0,
+      });
+      const h = new THREE.Mesh(heartGeo, hMat);
+      h.userData = {
+        angle: (i / 24) * Math.PI * 2,
+        radius: 0.35 + Math.random() * 1.4,
+        offset: Math.random() * 2.4,
+        speed: 0.45 + Math.random() * 0.45,
+        scale: 0.65 + Math.random() * 0.75,
+      };
+      scene.add(h);
+      hearts.push(h);
+    }
+
+    // =========================================================================
+    // 8. WALKING -> TURN -> KNEEL -> CELEBRATION ANIMATION
+    // =========================================================================
+    const proposalOverlay = document.getElementById('proposal-overlay');
+    const centerTarget = new THREE.Vector3(0.12, 1.45, 0);
+
+    function updateCharacters(wallTime, dt) {
+      const breath = Math.sin(wallTime * 2.2) * 0.012;
+      const blink = wallTime % 3.8 > 3.66 ? 0.14 : 1.0;
+      boy.eyeL.scale.y = blink;
+      boy.eyeR.scale.y = blink;
+      girl.eyeL.scale.y = blink;
+      girl.eyeR.scale.y = blink;
+
+      const walkEnd = WALK_DURATION;
+      const turnEnd = walkEnd + TURN_DURATION;
+
+      if (!cardShown && wallTime >= CARD_REVEAL_TIME) {
+        cardShown = true;
+        proposalOverlay.classList.add('visible');
+      }
+
+      if (wallTime < walkEnd) {
+        // PHASE 1: Walking side-by-side along the cobblestone path
+        const t = wallTime / walkEnd;
+        const pos = walkCurve.getPoint(t);
+        const tangent = walkCurve.getTangent(t);
+        const pathAngle = Math.atan2(tangent.x, tangent.z);
+        const rightX = Math.cos(pathAngle);
+        const rightZ = -Math.sin(pathAngle);
+        const sideOffset = 0.56;
+
+        const bx = pos.x - rightX * sideOffset;
+        const bz = pos.z - rightZ * sideOffset;
+        const gx = pos.x + rightX * sideOffset;
+        const gz = pos.z + rightZ * sideOffset;
+
+        boy.root.position.set(bx, getTerrainHeight(bx, bz) + 0.06, bz);
+        girl.root.position.set(gx, getTerrainHeight(gx, gz) + 0.06, gz);
+        boy.root.rotation.y = pathAngle;
+        girl.root.rotation.y = pathAngle;
+
+        const stride = Math.sin(wallTime * 5.6);
+        const oppStride = -stride;
+        const walkBob = Math.abs(Math.sin(wallTime * 5.6)) * 0.032;
+
+        boy.pelvis.position.y = 0.92 + walkBob;
+        boy.pelvis.rotation.x = 0.04;
+        boy.torso.rotation.x = 0.05;
+        boy.head.rotation.x = -0.02;
+        boy.head.rotation.y = Math.sin(wallTime * 1.1) * 0.08;
+        boy.legL.hip.rotation.x = stride * 0.48;
+        boy.legL.knee.rotation.x = Math.max(0, -stride * 0.52);
+        boy.legR.hip.rotation.x = oppStride * 0.48;
+        boy.legR.knee.rotation.x = Math.max(0, -oppStride * 0.52);
+        boy.armL.shoulder.rotation.x = oppStride * 0.36;
+        boy.armL.shoulder.rotation.z = -0.1;
+        boy.armL.elbow.rotation.x = -0.25;
+        boy.armR.shoulder.rotation.x = stride * 0.36;
+        boy.armR.shoulder.rotation.z = 0.1;
+        boy.armR.elbow.rotation.x = -0.25;
+        boy.rose.visible = false;
+
+        girl.pelvis.position.y = 0.86 + walkBob * 0.85;
+        girl.torso.rotation.z = stride * 0.03;
+        girl.torso.rotation.x = 0.03;
+        girl.head.rotation.z = 0.05;
+        girl.head.rotation.x = 0.0;
+        girl.legL.hip.rotation.x = oppStride * 0.38;
+        girl.legR.hip.rotation.x = stride * 0.38;
+        girl.armL.shoulder.rotation.x = stride * 0.3;
+        girl.armL.shoulder.rotation.z = 0.12;
+        girl.armL.elbow.rotation.x = -0.22;
+        girl.armR.shoulder.rotation.x = oppStride * 0.3;
+        girl.armR.shoulder.rotation.z = -0.12;
+        girl.armR.elbow.rotation.x = -0.22;
+
+        const followTarget = new THREE.Vector3(pos.x, pos.y + 1.38, pos.z);
+        controls.target.lerp(followTarget, Math.min(1, dt * 3.5));
+      } else {
+        // PHASE 2 & 3: Arrived in the center plaza -> Turn -> Kneel -> Celebration
+        if (!proposalZoomTriggered) {
+          proposalZoomTriggered = true;
+          if (!userDragging) {
+            proposalZoom = true;
+          }
+        }
+
+        const turnT = easeInOutCubic(clamp01((wallTime - walkEnd) / TURN_DURATION));
+        const kneelT = easeInOutCubic(clamp01((wallTime - turnEnd) / KNEEL_DURATION));
+        acceptedBlend = lerp(acceptedBlend, accepted ? 1 : 0, Math.min(1, dt * 3.6));
+        bothKneesBlend = lerp(bothKneesBlend, targetBothKnees, Math.min(1, dt * 4.5));
+
+        const endPt = walkCurve.getPoint(1);
+        const endTan = walkCurve.getTangent(1);
+        const endAngle = Math.atan2(endTan.x, endTan.z);
+        const rightX = Math.cos(endAngle);
+        const rightZ = -Math.sin(endAngle);
+
+        const startBoyX = endPt.x - rightX * 0.56;
+        const startBoyZ = endPt.z - rightZ * 0.56;
+        const startGirlX = endPt.x + rightX * 0.56;
+        const startGirlZ = endPt.z + rightZ * 0.56;
+
+        boy.root.position.set(
+          lerp(startBoyX, -0.52, turnT),
+          0.08,
+          lerp(startBoyZ, 0, turnT)
+        );
+        girl.root.position.set(
+          lerp(startGirlX, 0.72, turnT),
+          0.08,
+          lerp(startGirlZ, 0, turnT)
+        );
+
+        boy.root.rotation.y = lerpAngle(endAngle, Math.PI / 2, turnT);
+        const happyTwirl = accepted ? Math.sin(wallTime * 2.8) * 0.22 : 0;
+        girl.root.rotation.y = lerpAngle(endAngle, -Math.PI / 2, turnT) + happyTwirl;
+
+        // Boy kneeling pose blended to standing joyfully when accepted
+        const oneKneePelvis = lerp(0.92, 0.56, kneelT);
+        const kneelPelvisY = lerp(oneKneePelvis, 0.49, bothKneesBlend);
+        const boyJoyJump = accepted ? Math.abs(Math.sin(wallTime * 5.8)) * 0.12 : 0;
+        boy.pelvis.position.y = lerp(kneelPelvisY, 0.92, acceptedBlend) + breath * 0.35 + boyJoyJump;
+        boy.pelvis.rotation.x = lerp(lerp(0, lerp(0.08, 0.12, bothKneesBlend), kneelT), 0, acceptedBlend);
+        boy.torso.rotation.x = lerp(lerp(0.03, lerp(0.16, 0.22, bothKneesBlend), kneelT), 0.02, acceptedBlend) + breath;
+        boy.head.rotation.x = lerp(lerp(0, lerp(-0.22, -0.28, bothKneesBlend), kneelT), -0.04, acceptedBlend);
+        boy.head.rotation.y = Math.sin(wallTime * 0.9) * 0.03;
+
+        const kneelLegLHip = lerp(lerp(0, -1.42, kneelT), 0.28, bothKneesBlend);
+        const kneelLegLKnee = lerp(lerp(0, 1.48, kneelT), 1.62, bothKneesBlend);
+        boy.legL.hip.rotation.x = lerp(kneelLegLHip, 0, acceptedBlend);
+        boy.legL.knee.rotation.x = lerp(kneelLegLKnee, 0, acceptedBlend);
+        boy.legR.hip.rotation.x = lerp(lerp(0, 0.28, kneelT), 0, acceptedBlend);
+        boy.legR.knee.rotation.x = lerp(lerp(0, 1.62, kneelT), 0, acceptedBlend);
+
+        boy.armL.shoulder.rotation.x = lerp(lerp(-0.1, lerp(-0.56, -0.45, bothKneesBlend), kneelT), -1.1, acceptedBlend);
+        boy.armL.shoulder.rotation.z = lerp(lerp(-0.1, -0.18, kneelT), -0.26, acceptedBlend);
+        boy.armL.elbow.rotation.x = lerp(lerp(-0.2, -0.65, kneelT), -0.45, acceptedBlend);
+
+        boy.rose.visible = kneelT > 0.05;
+        boy.armR.shoulder.rotation.x =
+          lerp(lerp(-0.1, lerp(-1.26, -1.36, bothKneesBlend), kneelT), -1.15, acceptedBlend) +
+          Math.sin(wallTime * 1.8) * 0.025;
+        boy.armR.shoulder.rotation.z = lerp(0.1, 0.08, kneelT);
+        boy.armR.elbow.rotation.x = lerp(-0.2, -0.22, kneelT);
+
+        // Counter-rotate rose so stem stays rooted in his hand and bloom faces gently toward the girl
+        const totalArmPitchX =
+          boy.torso.rotation.x + boy.armR.shoulder.rotation.x + boy.armR.elbow.rotation.x;
+        boy.rose.rotation.x = 0.24 - totalArmPitchX;
+        boy.rose.rotation.z = -boy.armR.shoulder.rotation.z;
+        boy.rose.rotation.y = 0;
+
+        // Girl reaction
+        const sway = Math.sin(wallTime * 1.6) * 0.025;
+        const girlJoyJump = accepted ? Math.abs(Math.sin(wallTime * 6.0)) * 0.14 : 0;
+
+        girl.pelvis.position.y = 0.86 + breath * 0.3 + girlJoyJump;
+        girl.legL.hip.rotation.x = 0;
+        girl.legR.hip.rotation.x = 0;
+        girl.torso.rotation.z = sway;
+        girl.torso.rotation.x = 0.06 + breath;
+        girl.head.rotation.z = lerp(0, 0.14 + sway * 0.5, kneelT);
+        girl.head.rotation.x = lerp(0, 0.1, kneelT);
+
+        girl.armL.shoulder.rotation.x = accepted ? -1.32 : lerp(-0.15, -1.05, kneelT);
+        girl.armL.shoulder.rotation.z = lerp(0.12, 0.26, kneelT);
+        girl.armL.elbow.rotation.x = accepted ? -1.1 : lerp(-0.2, -1.32, kneelT);
+
+        girl.armR.shoulder.rotation.x = accepted ? -1.32 : lerp(-0.15, -1.05, kneelT);
+        girl.armR.shoulder.rotation.z = lerp(-0.12, -0.26, kneelT);
+        girl.armR.elbow.rotation.x = accepted ? -1.1 : lerp(-0.2, -1.32, kneelT);
+
+        controls.target.lerp(centerTarget, Math.min(1, dt * 3.0));
+
+        // 3D floating hearts
+        const heartSpeed = accepted ? 2.1 : 1.0;
+        const heartOpacity = accepted ? 0.96 : kneelT * 0.5;
+        hearts.forEach((h, i) => {
+          const cycle = (wallTime * h.userData.speed * heartSpeed + h.userData.offset) % 2.5;
+          const life = cycle / 2.5;
+          h.position.set(
+            0.12 + Math.cos(h.userData.angle + wallTime * 0.35 * heartSpeed) * h.userData.radius * (0.6 + life * 0.6),
+            0.8 + life * 2.3,
+            Math.sin(h.userData.angle + wallTime * 0.35 * heartSpeed) * h.userData.radius * (0.6 + life * 0.6)
+          );
+          h.rotation.y = wallTime * 1.15 * heartSpeed + i;
+          const fade = Math.sin(life * Math.PI);
+          h.material.opacity = fade * heartOpacity;
+          h.scale.setScalar(h.userData.scale * (0.5 + fade * 0.8));
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. EXACT 4-STAGE SKY CARD INTERACTION & CELEBRATION BURST
+    // =========================================================================
+    const buttonsRow = document.getElementById('proposal-buttons');
+    const titleEl = document.getElementById('proposal-title');
+    const subtitleEl = document.getElementById('proposal-subtitle');
+    const yesBtn = document.getElementById('btn-yes');
+    const noBtn = document.getElementById('btn-no');
+    const confettiLayer = document.getElementById('confetti-layer');
+
+    function spawn2DCelebration() {
+      const symbols = ['❤️', '💖', '🌸', '🌹', '💕', '✨'];
+      for (let i = 0; i < 42; i++) {
+        setTimeout(() => {
+          const el = document.createElement('span');
+          el.className = 'floating-emoji';
+          el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+          el.style.left = Math.random() * 100 + 'vw';
+          el.style.bottom = '-30px';
+          el.style.fontSize = 18 + Math.random() * 18 + 'px';
+          const dur = 2.6 + Math.random() * 2.2;
+          el.style.animationDuration = dur + 's';
+          confettiLayer.appendChild(el);
+          setTimeout(() => el.remove(), dur * 1000 + 100);
+        }, i * 52);
+      }
+    }
+
+    noBtn.addEventListener('click', () => {
+      noClickCount += 1;
+      subtitleEl.classList.add('visible');
+
+      if (noClickCount === 1) {
+        subtitleEl.textContent = 'i’m on one knee 🥺';
+        buttonsRow.className = 'stage-1';
+      } else if (noClickCount === 2) {
+        subtitleEl.textContent = 'you said “properly” 😭';
+        buttonsRow.className = 'stage-2';
+      } else {
+        subtitleEl.textContent = 'both knees then? 😭';
+        buttonsRow.className = 'stage-3';
+        targetBothKnees = 1;
+      }
+    });
+
+    yesBtn.addEventListener('click', () => {
+      accepted = true;
+      celebrationZoom = true;
+      titleEl.textContent = 'Yay! She said YES! ❤️✨';
+      subtitleEl.classList.add('visible');
+      subtitleEl.textContent = 'forever & always ✨';
+      buttonsRow.style.display = 'none';
+      controls.autoRotateSpeed = 1.45;
+      spawn2DCelebration();
+    });
+
+    // =========================================================================
+    // 10. RESIZE & MAIN LOOP
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    let elapsedTotal = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsedTotal += dt;
+
+      updateCharacters(elapsedTotal, dt);
+
+      const petalSpeed = accepted ? 2.2 : 1.0;
+      petals.forEach((p) => {
+        p.userData.y -= p.userData.speedY * petalSpeed * dt;
+        if (p.userData.y < 0.12) p.userData.y = 5.2;
+        p.position.set(
+          p.userData.baseX + Math.sin(elapsedTotal * 0.7 * petalSpeed + p.userData.drift) * 0.55,
+          p.userData.y,
+          p.userData.baseZ + Math.cos(elapsedTotal * 0.6 * petalSpeed + p.userData.drift) * 0.55
+        );
+        p.rotation.x += p.userData.rotSpeed * petalSpeed * dt;
+        p.rotation.y += p.userData.rotSpeed * 0.75 * petalSpeed * dt;
+      });
+
+      if (celebrationZoom) {
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        const dist = camera.position.distanceTo(controls.target);
+        if (dist > 4.2) {
+          camera.position.copy(
+            controls.target.clone().add(dir.multiplyScalar(lerp(dist, 4.15, 0.03)))
+          );
+        } else {
+          celebrationZoom = false;
+        }
+      } else if (proposalZoom) {
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        const dist = camera.position.distanceTo(controls.target);
+        if (dist > 4.6) {
+          camera.position.copy(
+            controls.target.clone().add(dir.multiplyScalar(lerp(dist, 4.5, 0.025)))
+          );
+        } else {
+          proposalZoom = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>
